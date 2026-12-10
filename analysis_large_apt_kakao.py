@@ -7,6 +7,7 @@ Kakao REST API로 500세대 이상 인천 아파트 단지 전수 지오코딩 �
 from __future__ import annotations
 
 import json
+import os
 import ssl
 import time
 import urllib.parse
@@ -20,7 +21,9 @@ import pandas as pd
 ROOT = Path(r"c:\2026_data_analysis_park")
 PROCESSED = ROOT / "data_processed"
 
-API_KEY = "de063759784e64724643bc9b036737cf"
+API_KEY = os.environ.get("KAKAO_REST_API_KEY", "").strip()
+if not API_KEY:
+    raise SystemExit("환경변수 KAKAO_REST_API_KEY(카카오 REST API 키)를 설정한 뒤 실행하세요. 키를 코드에 적지 않습니다.")
 KAKAO_ADDR_URL = "https://dapi.kakao.com/v2/local/search/address.json"
 KAKAO_KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json"
 
