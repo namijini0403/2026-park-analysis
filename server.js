@@ -250,12 +250,16 @@ function serveUpdateCenterPage(req, res) {
   stream.pipe(res);
 }
 
-const {createPortalGuard} = require('./portal-guard.cjs');
-const portalGuard = createPortalGuard({allowNativeAuth:true,app:'beyond',origin:'https://park-analysis-web-production.up.railway.app'});
+// Portal SSO + PARK_ALLOWED_EMAILS for every path except GET/HEAD /health
+// (answered inside the guard). Empty or missing list = nobody gets in.
+const {createAllowlistGate, parseAllowedEmails} = require('./portal-allowlist.cjs');
+const allowedEmails = parseAllowedEmails(process.env.PARK_ALLOWED_EMAILS);
+if (!allowedEmails.size) console.warn('[auth] PARK_ALLOWED_EMAILS 미설정 — 모든 사용자 접근이 차단됩니다');
+const portalGuard = createAllowlistGate({allowedEmails,app:'beyond',origin:'https://park-analysis-web-production.up.railway.app'});
 const server = http.createServer(async (req, res) => {
   if (!(await portalGuard(req, res))) return;
   const pathname = new URL(req.url, "http://localhost").pathname;
-  if (!req.portalUser && pathname !== '/update-center' && !pathname.startsWith('/api/update-center/') && pathname !== '/health') {
+  if (!req.portalUser) {
     if (pathname.startsWith('/api/')) return sendJson(res,401,{error:'portal_login_required'});
     res.writeHead(302,{Location:'/__portal/start','Cache-Control':'no-store'});res.end();return;
   }

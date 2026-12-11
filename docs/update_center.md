@@ -62,8 +62,8 @@ scripts/update_center/store.mjs (저장소, 이중 백엔드 — DB가 진실, �
         │    putStagedFiles/getStagedFiles  (§9)
         ▼
 api/update-center.js (서버 API, 13 엔드포인트)
-        │  모든 요청에 x-update-center-token 헤더 게이트
-        │  (process.env.UPDATE_CENTER_TOKEN, 기본값 "2026")
+        │  server.js가 교직원 포털 로그인 + PARK_ALLOWED_EMAILS 허용 계정만 통과시킴
+        │  (토큰만으로는 접근 불가, 기본 토큰 없음)
         │  GET sources/events/audit/versions/schedule,
         │  POST scan/approve/hold/rollback/schedule,
         │  POST onboarding · onboarding/answer · onboarding/register
@@ -391,7 +391,8 @@ $ curl -s "http://127.0.0.1:3921/api/update-center/audit?limit=10" \
 | --- | --- | --- | --- |
 | `DATABASE_URL` | 선택 | (없음 → 파일 백엔드) | 설정 시 Railway Postgres 백엔드 사용. `pg` Pool, TLS 기본 검증 ON |
 | `PGSSL_NO_VERIFY` | 선택 | (없음 = 검증 ON) | `"1"`로 설정 시 pg 연결의 TLS 인증서 검증을 끔(`rejectUnauthorized:false`). 자가서명 인증서를 쓰는 Railway 관리형 Postgres 등에서 필요할 수 있음 — 명시적 opt-in 필요, 기본은 안전(검증 ON) |
-| `UPDATE_CENTER_TOKEN` | 권장 | `"2026"` | `/api/update-center/*` 모든 요청(온보딩 포함)에 필요한 `x-update-center-token` 헤더 값. 데모 등급 게이트(앱의 기존 `ACCESS_CODE`와 동일한 신뢰 수준) — 운영 배포 시 반드시 재설정. 미설정 시 서버가 기동할 때 `console.warn`으로 기본 토큰("2026") 사용 중임을 명시적으로 경고한다. 이 토큰 게이트가 모든 `/api/update-center/*` 엔드포인트(온보딩 포함)의 유일한 방어선이다 — 별도 rate limit은 없음 |
+| `UPDATE_CENTER_TOKEN` | 선택 | (없음) | 테스트 등 프로세스 안에서 핸들러를 직접 부를 때만 쓰는 `x-update-center-token` 값. 기본값은 없다. HTTP 요청은 토큰과 상관없이 교직원 포털 로그인과 `PARK_ALLOWED_EMAILS` 허용 계정이 있어야 `/api/update-center/*`에 닿는다. 별도 rate limit은 없음 |
+| `PARK_ALLOWED_EMAILS` | 필수 | (없음 → 전원 차단) | 앱 전체(`/health` 제외)를 쓸 수 있는 교직원 포털 구글 계정. 쉼표로 구분, 대소문자 무시 |
 | `OPENAI_API_KEY` | 선택 | (없음 → 결정론적 요약 폴백) | 설정 시 이벤트 AI 해설(`ai_note`)을 OpenAI Responses API로 생성. 미설정/호출 실패 시 diff_json 기반 결정론적 요약으로 자동 대체, 두 경우 모두 "해설은 참고용입니다" 명시 |
 | `AI_EXPLAINER_MODEL` | 선택 | `gpt-5.4-mini` | AI 해설 생성에 사용할 모델명 override |
 | `PORT` | 선택 | `3000` | `server.js`(update-center의 API/관리 화면을 함께 서빙하는 로컬/Railway 서버)가 리스닝할 포트. Railway 배포 시 플랫폼이 자동 주입 |

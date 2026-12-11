@@ -6,10 +6,10 @@
 // The update_center modules are ESM (.mjs); they are loaded via dynamic
 // import() and cached, since a CommonJS module cannot require() an ESM file.
 //
-// Token gate: every request (GET and POST alike) must carry header
-// x-update-center-token equal to process.env.UPDATE_CENTER_TOKEN, unless the
-// teacher-portal SSO session belongs to principal/vice/admin. There is no
-// default token: if UPDATE_CENTER_TOKEN is unset, token requests are refused.
+// Access: server.js lets a request reach this handler only after teacher-portal
+// SSO + the PARK_ALLOWED_EMAILS allowlist (req.portalUser). Direct in-process
+// callers without req.portalUser must carry x-update-center-token equal to
+// process.env.UPDATE_CENTER_TOKEN. There is no default token.
 //
 // Every mutating action (scan/approve/hold/rollback) appends an audit_log entry
 // with actor="web-admin" (scan.mjs's own internal audit calls, e.g.
@@ -44,7 +44,7 @@ const TOKEN_HEADER = "x-update-center-token";
 const ACTOR = "web-admin";
 
 if (!process.env.UPDATE_CENTER_TOKEN) {
-  console.warn("[update-center] UPDATE_CENTER_TOKEN 미설정 — 토큰 인증 요청은 모두 거부됩니다 (포털 관리자 로그인만 허용)");
+  console.warn("[update-center] UPDATE_CENTER_TOKEN 미설정 — 토큰 인증 요청은 모두 거부됩니다 (포털 허용 계정 로그인만 허용)");
 }
 
 const AI_MODEL = process.env.AI_EXPLAINER_MODEL || "gpt-5.6-luna";
@@ -1493,7 +1493,9 @@ async function handlePostRollback(req, res) {
 module.exports = async function handler(req, res) {
   const expectedToken = process.env.UPDATE_CENTER_TOKEN;
   const providedToken = req.headers[TOKEN_HEADER];
-  if (!['principal','vice','admin'].includes(req.portalUser?.role) && (!expectedToken || providedToken !== expectedToken)) {
+  // server.js only hands over requests from allowlisted portal users, so the
+  // token branch is reachable only by in-process callers (tests).
+  if (!req.portalUser && (!expectedToken || providedToken !== expectedToken)) {
     return json(res, 401, { error: `인증 실패 — ${TOKEN_HEADER} 헤더가 올바르지 않습니다.` });
   }
 
